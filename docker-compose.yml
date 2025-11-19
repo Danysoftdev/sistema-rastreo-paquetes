@@ -1,0 +1,177 @@
+version: "3.9"
+
+services:
+  # ---- MongoDB ----
+  mongo1:
+    image: mongo:6
+    container_name: mongo1
+    restart: always
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo1-data:/data/db
+    networks:
+      - app-net
+
+  mongo2:
+    image: mongo:6
+    container_name: mongo2
+    restart: always
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo2-data:/data/db
+    networks:
+      - app-net
+
+  mongo3:
+    image: mongo:6
+    container_name: mongo3
+    restart: always
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongo3-data:/data/db
+    networks:
+      - app-net
+
+
+  # ---- API reutilizable para empleados (2 instancias) ----
+  api-empleados-1:
+    build: ./app/empleados
+    environment:
+      - MONGO_URI=${MONGO_URI_EMPLEADOS}
+      - API_MODE=empleados-1
+    depends_on:
+      - mongo1
+      - mongo2
+      - mongo3
+    networks:
+      - app-net
+
+  api-empleados-2:
+    build: ./app/empleados
+    environment:
+      - MONGO_URI=${MONGO_URI_EMPLEADOS}
+      - API_MODE=empleados-2
+    depends_on:
+      - mongo1
+      - mongo2
+      - mongo3
+    networks:
+      - app-net
+
+  # ---- API reutilizable para clientes (2 instancias) ----
+  api-clientes-1:
+    build: ./app/clientes
+    environment:
+      - MONGO_URI=${MONGO_URI_CLIENTES}
+      - API_MODE=clientes-1
+    depends_on:
+      - mongo1
+      - mongo2
+      - mongo3
+    networks:
+      - app-net
+
+  api-clientes-2:
+    build: ./app/clientes
+    environment:
+      - MONGO_URI=${MONGO_URI_CLIENTES}
+      - API_MODE=clientes-2
+    depends_on:
+      - mongo1
+      - mongo2
+      - mongo3
+    networks:
+      - app-net
+
+  # ---- Nginx (balanceador) ----
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-lb
+    ports:
+      - "8080:80"   # Acceso desde tu host: http://localhost:8080
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/.htpasswd:/etc/nginx/.htpasswd:ro
+    depends_on:
+      - api-empleados-1
+      - api-empleados-2
+      - api-clientes-1
+      - api-clientes-2
+    networks:
+      - app-net
+
+  # ---- cAdvisor ----
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: cadvisor
+    volumes:
+      - /:/rootfs:ro
+      - /var/run/:/var/run/:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    ports:
+      - "8081:8080"
+    networks:
+      - app-net
+
+  # ---- Prometheus ----
+  prometheus:
+    image: prom/prometheus:v2.55.0
+    container_name: prometheus
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--web.enable-lifecycle"
+    ports:
+      - "9090:9090"
+    networks:
+      - app-net
+
+  # ---- Alertmanager ----
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: alertmanager
+    volumes:
+      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "9093:9093"
+    networks:
+      - app-net
+
+  # ---- Grafana ----
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    depends_on:
+      - prometheus
+    networks:
+      - app-net
+
+  # ---- Autoscaler (recibe webhooks de Alertmanager) ----
+  autoscaler:
+    build: ./monitoring/autoscaler
+    container_name: autoscaler
+    environment:
+      - DOCKER_HOST=unix:///var/run/docker.sock
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/workspace          # para que vea tu docker-compose.yml
+    ports:
+      - "8082:8082"
+    networks:
+      - app-net
+
+networks:
+  app-net:
+
+volumes:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:

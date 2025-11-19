@@ -1,0 +1,21 @@
+global:
+  smtp_smarthost: 'smtp.gmail.com:587'
+  smtp_from: 'example@gmail.com'
+  smtp_auth_username: 'example@gmail.com'
+  smtp_auth_password: 'passwordAPP'
+  smtp_require_tls: true
+
+route:
+  receiver: 'correo-y-autoscaler'
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 5m
+
+receivers:
+  - name: 'correo-y-autoscaler'
+    email_configs:
+      - to: 'example@gmail.com'
+        send_resolved: true
+    webhook_configs:
+      - url: 'http://autoscaler:8082/alerts'
+        send_resolved: true

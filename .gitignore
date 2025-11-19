@@ -1,0 +1,43 @@
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-lock.yaml
+
+# Dependencias de las APIs (clientes / empleados)
+app/**/node_modules/
+app/**/npm-debug.log*
+
+# Config privada de Alertmanager (contiene credenciales)
+monitoring/alertmanager/alertmanager.yml
+
+# Archivos de contraseñas
+nginx/.htpasswd
+
+# Variables de entorno locales
+.env
+
+# Docker
+*.log
+docker-compose.override.yml
+.env
+.env.*
+
+# Volúmenes de Mongo (si los tienes mapeados al host)
+mongo/data/
+mongo/db/
+data/
+dump/
+
+# VSCode / IDE
+.vscode/
+.idea/
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Grafana / Prometheus datos locales (si algún día los montas en el host)
+grafana/data/
+prometheus/data/
